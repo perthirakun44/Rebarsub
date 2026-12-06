@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>แปลงเหล็กทดแทน</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: site calculation sheet — exact, calm, no decoration
+   IDEA: the engineer's calc pad: inputs on the left, the bar section drawn live on the right, a signed approval sheet at the end
+   PICTURE: live cross-section / slab plan with every bar placed, ตามแบบ vs เสนอเปลี่ยน
+   COLOUR and TYPE: concrete grey ground, steel-blue ink, safety-orange for proposed bars; IBM Plex Sans Thai UI, Sarabun on the sheet
+   LAYOUT: tabs → inputs | drawing+checks → approval list → printable sheet */
+:root{color-scheme:light dark;--bg:light-dark(#e9e6df,#18191b);--pane:light-dark(#fbfaf7,#222427);--ink:light-dark(#1b1e22,#ecebe6);--mute:light-dark(#5d6168,#a3a7ad);--line:light-dark(#d3cfc6,#3a3d42);--steel:light-dark(#2c5a86,#8db6e0);--acc:light-dark(#d9530b,#ff8b42);--ok:light-dark(#1d7148,#5fd39a);--bad:light-dark(#b8261a,#ff7a6b);--warn:light-dark(#8a6400,#f2c14e);--conc:light-dark(#d8d4cb,#3b3e43)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1280px;margin:0 auto}
+h1,h2,h3{line-height:1.15;text-wrap:balance;margin:0}
+h2{font-size:24px}h3{font-size:17px}
+.mute{color:var(--mute)}.small{font-size:13px}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+input,select,textarea{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--pane)}
+textarea{font-family:ui-monospace,Menlo,monospace;font-size:14px;line-height:1.5}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.btn{min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--pane);cursor:pointer;font-weight:600}
+.btn.pri{background:var(--steel);border-color:var(--steel);color:light-dark(#fff,#0f1a26)}
+.btn.acc{background:var(--acc);border-color:var(--acc);color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--steel);color:light-dark(#fff,#0f1a26);padding-bottom:0}
+.top .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:flex-end;justify-content:space-between}
+.top h1{font-size:clamp(28px,4vw,44px);font-weight:700}
+.top p{margin:6px 0 0;opacity:.85;max-width:62ch}
+.tabs{display:flex;gap:4px;margin-top:20px;flex-wrap:wrap}
+.tab{min-height:48px;padding:10px 22px;border:0;border-radius:10px 10px 0 0;background:transparent;color:inherit;font-weight:600;cursor:pointer;opacity:.8}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
+details.proj{background:var(--pane);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:20px}
+details.proj summary{cursor:pointer;font-weight:600;min-height:28px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 12px}
+.g label{display:block;font-size:13px;color:var(--mute)}
+.g label>span{display:block;margin-bottom:3px}
+.g .w2{grid-column:span 2}.g .full{grid-column:1/-1}
+@media(max-width:400px){.g .w2{grid-column:1/-1}}
+</style>
+<header class="band top">
+  <div class="wrap">
+    <div>
+      <h1>แปลงเหล็กทดแทน</h1>
+      <p>คำนวณเปลี่ยนขนาด/ชั้นคุณภาพเหล็กเสริม เสา คาน พื้น (รวม Flat slab และ Post-tension รูปทรงอิสระ) แล้วออกใบขออนุมัติส่ง Project Manager</p>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="c" aria-selected="true">เสา</button>
+      <button class="tab" role="tab" data-tab="b" aria-selected="false">คาน</button>
+      <button class="tab" role="tab" data-tab="s" aria-selected="false">พื้น</button>
+    </div>
+  </div>
+</header>
+
+<main class="band"><div class="wrap">
+<details class="proj">
+  <summary>ข้อมูลโครงการ (ใช้ในหัวใบขออนุมัติ)</summary>
+  <div class="g" style="margin-top:12px">
+    <label class="w2"><span>โครงการ</span><input id="p_name" value="อาคารพักอาศัย 8 ชั้น"></label>
+    <label class="w2"><span>สถานที่</span><input id="p_loc" value="ถ.พหลโยธิน กรุงเทพฯ"></label>
+    <label><span>เลขที่เอกสาร</span><input id="p_no" value="RS-001"></label>
+    <label><span>วันที่</span><input id="p_date" type="date"></label>
+    <label><span>ผู้จัดทำ (Site Engineer)</span><input id="p_by" value=""></label>
+    <label><span>Project Manager</span><input id="p_pm" value=""></label>
+    <label><span>วิศวกรผู้ออกแบบ</span><input id="p_se" value=""></label>
+    <label class="w2"><span>เหตุผลการขอเปลี่ยน</span><input id="p_why" value="เหล็กขนาดตามแบบขาดตลาด/หมดสต็อก ไม่ทันกำหนดเทคอนกรีต"></label>
+  </div>
+</details>
+
+<style>
+.work{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:20px;align-items:start}
+@media(max-width:900px){.work{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--pane);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h3{margin:14px 0 8px}.card h3:first-child{margin-top:0}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.pair>div{border-radius:10px;padding:12px;border:1px solid var(--line)}
+.pair .o{background:light-dark(#eef2f6,#1f2a35)}.pair .n{background:light-dark(#fdf0e7,#33251b)}
+.pair h3{margin:0 0 8px;font-size:15px}
+@media(max-width:480px){.pair{grid-template-columns:minmax(0,1fr)}}
+.form[hidden]{display:none}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.presets .btn{min-height:36px;padding:4px 10px;font-size:14px;font-weight:500}
+</style>
+<section class="work">
+<div class="card">
+  <!-- COLUMN -->
+  <div class="form" id="f_c">
+    <h3>เสา — หน้าตัด</h3>
+    <div class="g">
+      <label class="w2"><span>ตำแหน่ง / Grid</span><input id="c_id" value="C1 ชั้น 3 (Grid B/4)"></label>
+      <label><span>รูปหน้าตัด</span><select id="c_shape"><option value="rect">สี่เหลี่ยม</option><option value="circ">กลม</option></select></label>
+      <label><span>ประเภทปลอก</span><select id="c_tt"><option value="tie">ปลอกเดี่ยว (Tied)</option><option value="sp">ปลอกเกลียว (Spiral)</option></select></label>
+      <label class="rect"><span>b (ซม.)</span><input id="c_b" type="number" value="40"></label>
+      <label class="rect"><span>h (ซม.)</span><input id="c_h" type="number" value="60"></label>
+      <label class="circ" hidden><span>D (ซม.)</span><input id="c_D" type="number" value="50"></label>
+      <label><span>Covering (ซม.)</span><input id="c_cv" type="number" value="4"></label>
+      <label><span>fc′ (ksc)</span><input id="c_fc" type="number" value="280"></label>
+      <label><span>ปลอก (มม.)</span><select id="c_tie" class="bar"></select></label>
+      <label><span>ระยะปลอกตามแบบ (ซม.)</span><input id="c_ts" type="number" value="20"></label>
+      <label><span>ความสูงเสา (ม.)</span><input id="c_L" type="number" value="3.2"></label>
+      <label><span>จำนวนต้น</span><input id="c_q" type="number" value="12"></label>
+    </div>
+    <h3>เหล็กยืน</h3>
+    <div class="pair">
+      <div class="o"><h3>ตามแบบ</h3><div class="g">
+        <label><span>จำนวน (เส้น)</span><input id="c_on" type="number" value="10"></label>
+        <label><span>ขนาด</span><select id="c_od" class="bar"></select></label>
+        <label><span>ชั้นคุณภาพ</span><select id="c_og" class="gr"></select></label>
+      </div></div>
+      <div class="n"><h3>เสนอเปลี่ยน</h3><div class="g">
+        <label><span>จำนวน (ว่าง = อัตโนมัติ)</span><input id="c_nn" type="number" placeholder="อัตโนมัติ"></label>
+        <label><span>ขนาด</span><select id="c_nd" class="bar"></select></label>
+        <label><span>ชั้นคุณภาพ</span><select id="c_ng" class="gr"></select></label>
+      </div></div>
+    </div>
+  </div>
+
+  <!-- BEAM -->
+  <div class="form" id="f_b" hidden>
+    <h3>คาน — หน้าตัด</h3>
+    <div class="g">
+      <label class="w2"><span>ตำแหน่ง / Grid</span><input id="b_id" value="B2 ชั้น 3 (Grid 4/B–C) เหล็กล่างกลางคาน"></label>
+      <label><span>b (ซม.)</span><input id="b_b" type="number" value="30"></label>
+      <label><span>h (ซม.)</span><input id="b_h" type="number" value="60"></label>
+      <label><span>Covering (ซม.)</span><input id="b_cv" type="number" value="3"></label>
+      <label><span>fc′ (ksc)</span><input id="b_fc" type="number" value="240"></label>
+      <label><span>เหล็กปลอก (มม.)</span><select id="b_st" class="bar"></select></label>
+      <label><span>ตำแหน่งเหล็ก</span><select id="b_pos"><option value="bot">เหล็กล่าง (รับโมเมนต์บวก)</option><option value="top">เหล็กบน (รับโมเมนต์ลบ)</option></select></label>
+      <label><span>หินใหญ่สุด (ซม.)</span><input id="b_ag" type="number" value="2"></label>
+      <label><span>ความยาวเหล็ก (ม.)</span><input id="b_L" type="number" value="6"></label>
+      <label><span>จำนวนช่วง/ตัว</span><input id="b_q" type="number" value="8"></label>
+    </div>
+    <h3>เหล็กเสริมหลัก</h3>
+    <div class="pair">
+      <div class="o"><h3>ตามแบบ</h3><div class="g">
+        <label><span>จำนวน (เส้น)</span><input id="b_on" type="number" value="4"></label>
+        <label><span>ขนาด</span><select id="b_od" class="bar"></select></label>
+        <label><span>ชั้นคุณภาพ</span><select id="b_og" class="gr"></select></label>
+      </div></div>
+      <div class="n"><h3>เสนอเปลี่ยน</h3><div class="g">
+        <label><span>จำนวน (ว่าง = อัตโนมัติ)</span><input id="b_nn" type="number" placeholder="อัตโนมัติ"></label>
+        <label><span>ขนาด</span><select id="b_nd" class="bar"></select></label>
+        <label><span>ชั้นคุณภาพ</span><select id="b_ng" class="gr"></select></label>
+      </div></div>
+    </div>
+  </div>
+
+  <!-- SLAB -->
+  <div class="form" id="f_s" hidden>
+    <h3>พื้น — ระบบและความหนา</h3>
+    <div class="g">
+      <label class="w2"><span>ตำแหน่ง / โซน</span><input id="s_id" value="พื้น PT ชั้น 4 โซน A — เหล็กล่างทิศ X"></label>
+      <label class="w2"><span>ระบบพื้น</span><select id="s_sys"><option value="one">พื้นทางเดียว (One-way)</option><option value="two">พื้นสองทาง (Two-way)</option><option value="flat">Flat slab / Flat plate</option><option value="pt" selected>Post-tension (เหล็กเสริมธรรมดา)</option></select></label>
+      <label><span>ความหนา h (ซม.)</span><input id="s_h" type="number" value="22"></label>
+      <label><span>Covering (ซม.)</span><input id="s_cv" type="number" value="2.5"></label>
+      <label><span>fc′ (ksc)</span><input id="s_fc" type="number" value="350"></label>
+    </div>
+    <h3>ตะแกรงเหล็กและตำแหน่งที่เปลี่ยน</h3>
+    <div class="g">
+      <label><span>ตะแกรงเหล็ก</span><select id="s_mesh"><option value="1">ชั้นเดียว (ตะแกรงล่าง)</option><option value="2" selected>สองชั้น (ล่าง + บน)</option></select></label>
+      <label><span>ตะแกรงที่เปลี่ยน</span><select id="s_lay"><option value="bot">ตะแกรงล่าง</option><option value="top">ตะแกรงบน</option></select></label>
+      <label><span>ทิศเหล็กที่เปลี่ยน</span><select id="s_dir"><option value="short">ทางสั้น (Short span)</option><option value="long">ทางยาว (Long span)</option></select></label>
+      <label><span>ลำดับในตะแกรง</span><select id="s_pos"><option value="out">ชั้นนอก (ชิดผิว)</option><option value="in">ชั้นใน (ทับอีกทิศ)</option></select></label>
+      <label><span>เหล็กอีกทิศ ขนาด</span><select id="s_odb" class="bar"></select></label>
+      <label><span>เหล็กอีกทิศ @ (ซม.)</span><input id="s_ods" type="number" value="20"></label>
+      <label class="m2"><span>ตะแกรงอีกชั้น ขนาด</span><select id="s_tdb" class="bar"></select></label>
+      <label class="m2"><span>ตะแกรงอีกชั้น @ (ซม.)</span><input id="s_tds" type="number" value="25"></label>
+    </div>
+    <h3>เหล็กเสริม</h3>
+    <div class="pair">
+      <div class="o"><h3>ตามแบบ</h3><div class="g">
+        <label><span>ขนาด</span><select id="s_od" class="bar"></select></label>
+        <label><span>ระยะ @ (ซม.)</span><input id="s_os" type="number" value="20"></label>
+        <label><span>ชั้นคุณภาพ</span><select id="s_og" class="gr"></select></label>
+      </div></div>
+      <div class="n"><h3>เสนอเปลี่ยน</h3><div class="g">
+        <label><span>ขนาด</span><select id="s_nd" class="bar"></select></label>
+        <label><span>ระยะ @ (ว่าง = อัตโนมัติ)</span><input id="s_ns" type="number" placeholder="อัตโนมัติ"></label>
+        <label><span>ชั้นคุณภาพ</span><select id="s_ng" class="gr"></select></label>
+      </div></div>
+    </div>
+    <div class="pt">
+      <h3>Post-tension — เหล็กเสริมธรรมดาขั้นต่ำ</h3>
+      <div class="g">
+        <label class="w2"><span>บริเวณ</span><select id="s_ptz"><option value="other">ทั่วไป / เหล็กล่าง</option><option value="col">เหล็กบนเหนือหัวเสา</option></select></label>
+        <label><span>หน้าเสา c (ซม.)</span><input id="s_cw" type="number" value="60"></label>
+        <label><span>ช่วง l₁ (ม.)</span><input id="s_l1" type="number" value="8.4"></label>
+        <label><span>ช่วง l₂ (ม.)</span><input id="s_l2" type="number" value="7.2"></label>
+      </div>
+    </div>
+    <h3>รูปร่างพื้น (พิกัดมุม x,y เมตร)</h3>
+    <p class="small mute" style="margin:0">หนึ่งบรรทัดต่อหนึ่งมุม เรียงรอบรูป · เว้นบรรทัดว่างแล้วใส่ชุดใหม่ = ช่องเปิด/ช่องท่อ</p>
+    <div class="presets">
+      <button class="btn" data-pre="rect">สี่เหลี่ยม</button>
+      <button class="btn" data-pre="L">รูปตัว L</button>
+      <button class="btn" data-pre="pt">พื้นอิสระ + ช่องเปิด</button>
+    </div>
+    <textarea id="s_poly" rows="9"></textarea>
+    <div class="g" style="margin-top:10px">
+      <label><span>ทิศเหล็ก (องศาจากแกน X)</span><input id="s_ang" type="number" value="0"></label>
+      <label><span>ความยาวเหล็กต่อเส้น (ม.)</span><select id="s_stk"><option value="10">10 ม.</option><option value="12">12 ม.</option></select></label>
+    </div>
+  </div>
+</div>
+
+<style>
+.out{display:grid;gap:16px}
+.verdict{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;padding:16px 18px;border-radius:14px;color:#fff;background:var(--ok)}
+.verdict.no{background:var(--bad)}
+.verdict b{font-size:clamp(26px,3.4vw,38px);line-height:1.05}
+.verdict span{font-size:17px}
+:root .verdict{color:light-dark(#fff,#0d1512)}
+.fig{position:relative;min-height:300px;background:var(--pane);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig.sec{min-height:340px}.fig[hidden]{display:none}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mute);padding:0 4px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:6px}
+table{border-collapse:collapse;width:100%}
+th,td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-size:15px}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.st{font-weight:700;white-space:nowrap}.st.y{color:var(--ok)}.st.n{color:var(--bad)}.st.i{color:var(--mute)}
+.fx{font-size:13px;color:var(--mute);display:block}
+.notes{margin:0;padding-left:20px;font-size:14px;color:var(--mute)}
+.addrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+</style>
+<div class="out">
+  <div class="verdict" id="verdict"><b>–</b><span></span></div>
+  <div class="fig" id="fig"><svg id="svg" role="img" aria-label="รูปหน้าตัดเหล็กเสริม"></svg></div>
+  <div class="legend" id="legend"></div>
+  <div class="fig sec" id="fig2" hidden><svg id="svg2" role="img" aria-label="รูปตัดขวางพื้นทางสั้น"></svg></div>
+  <div class="card">
+    <h3>เปรียบเทียบ</h3>
+    <table class="stack" id="cmp"></table>
+    <h3>รายการตรวจสอบ</h3>
+    <table class="stack" id="chk"></table>
+    <ul class="notes" id="notes"></ul>
+  </div>
+  <div class="addrow">
+    <button class="btn acc" id="add">+ เพิ่มเข้ารายการขออนุมัติ</button>
+    <span class="small mute" id="addmsg"></span>
+  </div>
+</div>
+</section>
+</div></main>
+
+<style>
+.list{background:var(--pane);border-block:1px solid var(--line)}
+.list .head{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:end;margin-bottom:12px}
+.empty{padding:24px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:12px}
+.x{min-height:36px;min-width:44px;border:1px solid var(--line);background:transparent;border-radius:8px;cursor:pointer}
+</style>
+<section class="band list"><div class="wrap">
+  <div class="head">
+    <div><h2>รายการขออนุมัติ</h2><p class="mute small" style="margin:4px 0 0">รวมหลายจุดในเอกสารฉบับเดียว — จำไว้ในเบราว์เซอร์นี้</p></div>
+    <div class="addrow">
+      <button class="btn pri" id="dl">ดาวน์โหลดใบขออนุมัติ (.html → พิมพ์เป็น PDF)</button>
+      <button class="btn" id="cp">คัดลอกข้อความสรุป</button>
+      <button class="btn" id="clr">ล้างรายการ</button>
+    </div>
+  </div>
+  <p class="small" id="dlmsg" style="margin:0 0 10px"></p>
+  <div id="items"></div>
+</div></section>
+
+<style>
+.paperband{background:light-dark(#d9d5cc,#101113)}
+.sheet{font-family:Sarabun,"IBM Plex Sans Thai",sans-serif;color:#111;background:#fff;font-size:14.5px;line-height:1.45}
+.paper{max-width:820px;margin:0 auto;padding:clamp(18px,4vw,48px);box-shadow:0 10px 40px rgba(0,0,0,.25);border-radius:4px}
+.sheet h1{font-size:22px;text-align:center;margin:0 0 2px}
+.sheet .sub{text-align:center;margin:0 0 14px;color:#444}
+.sheet table{border-collapse:collapse;width:100%;margin:6px 0 12px}
+.sheet th,.sheet td{border:1px solid #888;padding:4px 7px;font-size:13.5px;color:#111;text-align:left;vertical-align:top}
+.sheet th{background:#eee;font-weight:700}
+.sheet td.num{text-align:right;white-space:nowrap}
+.sheet .meta td{border:0;padding:2px 6px}
+.sheet h2{font-size:17px;margin:18px 0 4px;border-bottom:2px solid #111;padding-bottom:3px}
+.sheet .fx{color:#444;font-size:12.5px;display:block}
+.sheet .y{color:#0a6b3a;font-weight:700}.sheet .n{color:#b3160a;font-weight:700}.sheet .i{color:#555}
+.sheet .sign{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px}
+.sheet .sign div{border:1px solid #888;padding:10px;min-height:150px;font-size:13.5px}
+.sheet .sign b{display:block;margin-bottom:6px}
+.sheet .ln{margin-top:44px;border-top:1px dotted #333;padding-top:4px;text-align:center}
+.sheet .box{display:inline-block;width:12px;height:12px;border:1px solid #333;margin-right:6px;vertical-align:-1px}
+.sheet ul{margin:4px 0 8px;padding-left:20px;font-size:13px}
+.sheet .figs{border:1px solid #888;padding:6px;margin:4px 0 10px;background:#fff}.sheet .figs svg{display:block;margin:0 auto}.sheet .cap{margin:4px 0 2px;font-size:12.5px;color:#444}
+@media(max-width:600px){.sheet .sign{grid-template-columns:minmax(0,1fr)}.paper{overflow-x:auto}}
+</style>
+<section class="band paperband"><div class="wrap">
+  <h2 style="margin-bottom:12px">ตัวอย่างใบขออนุมัติ</h2>
+  <div class="sheet paper" id="sheet"></div>
+</div></section>
+
+<script>
+{
+/*CALC*/
+const BARS=[6,9,10,12,16,20,25,28,32];
+const bn=d=>(d<=9?'RB':'DB')+d;
+const GR={SR24:2400,SD30:3000,SD40:4000,SD50:5000};
+const TEMP={SR24:0.0025,SD30:0.0020,SD40:0.0018,SD50:0.0018};
+const A=d=>Math.PI*d*d/400;          // cm²
+const W=d=>d*d/162.2;                // kg/m
+const f=(x,n=2)=>Number.isFinite(x)?x.toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n}):'–';
+const b1=fc=>fc<=280?0.85:Math.max(0.65,0.85-0.05*(fc-280)/70);
+const MPa=k=>k*0.0980665;
+const ldT=(db,fy,fc,top)=>Math.max(MPa(fy)*(top?1.3:1)/((db<=19?2.1:1.7)*Math.sqrt(MPa(fc)))*db/10,30);
+const lapT=(db,fy,fc,top)=>Math.max(1.3*ldT(db,fy,fc,top),30);
+const lapC=(db,fy)=>{const m=MPa(fy);return Math.max((m<=420?0.071*m:(0.13*m-24))*db/10,30)};
+const phiOf=et=>et>=0.005?0.9:et<=0.002?0.65:0.65+(et-0.002)*250/3;
+function flex(As,fy,fc,b,d,dt){const a=As*fy/(0.85*fc*b),c=a/b1(fc),et=0.003*(dt-c)/c,ph=phiOf(et),Mn=As*fy*(d-a/2)/1e5;return{a,c,et,ph,Mn,pMn:ph*Mn}}
+const chk=(t,fx,v,ok)=>({t,fx,v,ok});
+
+function calcCol(i){
+  const circ=i.shape==='circ',fyO=GR[i.og],fyN=GR[i.ng];
+  const Ag=circ?Math.PI*i.D**2/4:i.b*i.h, minDim=circ?i.D:Math.min(i.b,i.h);
+  const AsO=i.on*A(i.od),TO=AsO*fyO;
+  let nReq=Math.ceil(TO/(A(i.nd)*fyN)-1e-9);
+  nReq=circ?Math.max(6,nReq):Math.max(4,nReq+(nReq%2));
+  const nn=i.nn>0?Math.round(i.nn):nReq,AsN=nn*A(i.nd),TN=AsN*fyN,r=TN/TO;
+  const distr=n=>{const p=Math.max(0,Math.floor((n-4)/2)),pb=Math.round(p*i.b/(i.b+i.h));return{nb:2+pb,nh:2+p-pb}};
+  const core=i.cv+i.tie/10;
+  const sp=(n,db)=>{if(circ){const Dc=i.D-2*core-db/10;return[{f:'รอบวง',n,cl:Math.PI*Dc/n-db/10}]}const l=distr(n);return[{f:'ด้าน b',n:l.nb,cl:(i.b-2*core-l.nb*db/10)/(l.nb-1)},{f:'ด้าน h',n:l.nh,cl:(i.h-2*core-l.nh*db/10)/(l.nh-1)}]};
+  const k=i.tt==='sp'?0.85*0.75:0.80*0.65,P0=(As,fy)=>(0.85*i.fc*(Ag-As)+fy*As)/1000;
+  const PO=k*P0(AsO,fyO),PN=k*P0(AsN,fyN);
+  const rhoN=AsN/Ag,rhoO=AsO/Ag;
+  const sMax=db=>Math.min(16*db/10,48*i.tie/10,minDim);
+  const lpO=lapC(i.od,fyO),lpN=lapC(i.nd,fyN);
+  const clMin=Math.max(1.5*i.nd/10,4);
+  const C=[
+    chk('กำลังรับแรงดึงเหล็ก As·fy',`${nn}×${f(A(i.nd))}×${fyN} = ${f(TN/1000)} t  เทียบ  ${i.on}×${f(A(i.od))}×${fyO} = ${f(TO/1000)} t`,`อัตราส่วน ${f(r,3)}`,r>=0.999),
+    chk('ปริมาณเหล็ก ρ = As/Ag (1%–8%)',`${f(AsN)} / ${f(Ag,0)} ซม.²${rhoN>0.04?' — เกิน 4% ควรตรวจความแออัดที่ต่อทาบ':''}`,`${f(rhoN*100)}%`,rhoN>=0.01&&rhoN<=0.08),
+    chk(`กำลังรับแรงอัดสูงสุด φPn,max (${i.tt==='sp'?'0.85×0.75':'0.80×0.65'})`,`${f(k,3)}×[0.85×${i.fc}×(${f(Ag,0)}−${f(AsN)}) + ${fyN}×${f(AsN)}] เทียบตามแบบ ${f(PO,1)} t`,`${f(PN,1)} t`,PN>=PO*0.999),
+    ...sp(nn,i.nd).map(s=>chk(`ช่องว่างระหว่างเหล็ก ${s.f} (${s.n} เส้น)`,`ต้อง ≥ max(1.5db, 4 ซม.) = ${f(clMin,1)} ซม.`,`${f(s.cl,1)} ซม.`,s.cl>=clMin-1e-6)),
+    chk('จำนวนเหล็กยืนขั้นต่ำ',circ?'เสากลม ≥ 6 เส้น':'เสาสี่เหลี่ยม ≥ 4 เส้น',`${nn} เส้น`,nn>=(circ?6:4)),
+    chk('ระยะปลอกตามแบบ ≤ ระยะสูงสุด',`min(16×${f(i.nd/10,1)}, 48×${f(i.tie/10,1)}, ${minDim}) = ${f(sMax(i.nd),1)} ซม. (เดิม ${f(sMax(i.od),1)})`,`@${i.ts} ซม.`,i.ts<=sMax(i.nd)+1e-6),
+    chk('ระยะต่อทาบรับแรงอัด',`ACI: ${MPa(fyN)<=420?'0.071·fy·db':'(0.13fy−24)·db'} ≥ 30 ซม. (เดิม ${f(lpO,0)} ซม.)`,`${f(lpN,0)} ซม.`,null)
+  ];
+  if(!circ&&i.nn>0&&nn%2)C.push(chk('จัดเหล็กสมมาตร','เสาสี่เหลี่ยมควรใช้จำนวนคู่','คี่',false));
+  const wO=i.on*W(i.od)*(i.L+lpO/100)*i.q,wN=nn*W(i.nd)*(i.L+lpN/100)*i.q;
+  return{kind:'เสา',id:i.id,label:`${i.on}-${bn(i.od)} (${i.og}) → ${nn}-${bn(i.nd)} (${i.ng})`,
+    rows:[['หน้าตัด',circ?`Ø${i.D} ซม.`:`${i.b}×${i.h} ซม.`,'เหมือนเดิม'],['เหล็กยืน',`${i.on}-${bn(i.od)}`,`${nn}-${bn(i.nd)}`],['ชั้นคุณภาพ / fy',`${i.og} / ${fyO}`,`${i.ng} / ${fyN}`],['As (ซม.²)',f(AsO),f(AsN)],['ρ',f(rhoO*100)+'%',f(rhoN*100)+'%'],['φPn,max (ตัน)',f(PO,1),f(PN,1)],['ระยะต่อทาบ (ซม.)',f(lpO,0),f(lpN,0)],[`น้ำหนักเหล็ก ${i.q} ต้น (กก.)`,f(wO,0),f(wN,0)]],
+    checks:C,notes:['น้ำหนักเหล็กรวมระยะต่อทาบ 1 ตำแหน่งต่อต้น ไม่รวมเหล็กปลอก','ตรวจเหล็กเดือย/เหล็กรอต่อจากชั้นล่างให้สอดคล้องกับขนาดใหม่ (ต่อทาบเหล็กต่างขนาดใช้ระยะของเส้นที่ใหญ่กว่า)'],
+    wO,wN,nn,draw:{t:'c',circ,b:i.b,h:i.h,D:i.D,core,o:{n:i.on,d:i.od,l:circ?null:distr(i.on)},n:{n:nn,d:i.nd,l:circ?null:distr(nn)}}};
+}
+
+function beamLayout(i,n,db){
+  const smin=Math.max(db/10,2.5,1.33*i.ag),w=i.b-2*i.cv-2*i.st/10;
+  const nmax=Math.max(2,Math.floor((w+smin)/(db/10+smin)));
+  const layers=Math.ceil(n/nmax),cnt=[];let left=n;for(let k=0;k<layers;k++){const c=Math.min(nmax,left);cnt.push(c);left-=c}
+  const y0=i.cv+i.st/10+db/20,ys=cnt.map((_,k)=>y0+k*(db/10+2.5));
+  const yc=cnt.reduce((s,c,k)=>s+c*ys[k],0)/n;
+  const cl=cnt[0]>1?(w-cnt[0]*db/10)/(cnt[0]-1):w;
+  return{smin,w,nmax,layers,cnt,ys,d:i.h-yc,dt:i.h-y0,cl};
+}
+function calcBeam(i){
+  const fyO=GR[i.og],fyN=GR[i.ng],top=i.pos==='top';
+  const AsO=i.on*A(i.od),TO=AsO*fyO;
+  const nReq=Math.max(2,Math.ceil(TO/(A(i.nd)*fyN)-1e-9));
+  const nn=i.nn>0?Math.round(i.nn):nReq,AsN=nn*A(i.nd),TN=AsN*fyN,r=TN/TO;
+  const LO=beamLayout(i,i.on,i.od),LN=beamLayout(i,nn,i.nd);
+  const FO=flex(AsO,fyO,i.fc,i.b,LO.d,LO.dt),FN=flex(AsN,fyN,i.fc,i.b,LN.d,LN.dt);
+  const asMin=Math.max(0.8*Math.sqrt(i.fc)/fyN,14/fyN)*i.b*LN.d;
+  const lpO=lapT(i.od,fyO,i.fc,top),lpN=lapT(i.nd,fyN,i.fc,top);
+  const C=[
+    chk('กำลังรับแรงดึงเหล็ก As·fy',`${nn}×${f(A(i.nd))}×${fyN} = ${f(TN/1000)} t  เทียบ  ${i.on}×${f(A(i.od))}×${fyO} = ${f(TO/1000)} t`,`อัตราส่วน ${f(r,3)}`,r>=0.999),
+    chk('การจัดเหล็กในหน้าตัด',`ช่องว่าง ≥ max(db, 2.5, 4/3·หิน) = ${f(LN.smin,1)} ซม. · ได้ชั้นละ ${LN.nmax} เส้น → ${LN.cnt.join('+')} (เดิม ${LO.cnt.join('+')})`,`${LN.layers} ชั้น`,LN.layers<=3),
+    chk('ความลึกประสิทธิผล d',`d = h − ระยะถึงศูนย์ถ่วงเหล็ก (เดิม ${f(LO.d,1)} ซม.)`,`${f(LN.d,1)} ซม.`,null),
+    chk('กำลังรับโมเมนต์ φMn ≥ ตามแบบ',`a = ${f(AsN)}×${fyN}/(0.85×${i.fc}×${i.b}) = ${f(FN.a,2)} · φMn = ${f(FN.ph,2)}×${f(AsN)}×${fyN}×(${f(LN.d,1)}−a/2) เทียบ ${f(FO.pMn,2)} t·m`,`${f(FN.pMn,2)} t·m`,FN.pMn>=FO.pMn*0.999),
+    chk('ความเครียดเหล็ก εt ≥ 0.004 (ควบคุมด้วยแรงดึงที่ 0.005)',`c = a/β₁ = ${f(FN.c,2)} ซม. · εt = 0.003(dt−c)/c`,f(FN.et,4),FN.et>=0.004),
+    chk('As ≥ As,min',`max(0.8√fc′/fy, 14/fy)·b·d = ${f(asMin)} ซม.²`,`${f(AsN)} ซม.²`,AsN>=asMin),
+    chk(`ระยะต่อทาบรับแรงดึง Class B${top?' (เหล็กบน ψt=1.3)':''}`,`1.3·ld, ld ตาม ACI สูตรย่อ (เดิม ${f(lpO,0)} ซม.)`,`${f(lpN,0)} ซม.`,null)
+  ];
+  const N=['สูตร ld ใช้สมมติฐานระยะห่างเหล็ก ≥ db และมีเหล็กปลอกขั้นต่ำ — กรณีไม่เข้าเงื่อนไขให้คิดตามสูตรเต็ม'];
+  if(LN.layers>LO.layers)N.push('จำนวนชั้นเหล็กเพิ่มขึ้น ต้องใส่เหล็กรองชั้น (spacer) ขนาด ≥ 25 มม. และตรวจการชนกับเหล็กคานตั้งฉาก/เหล็กเสาที่จุดต่อ');
+  if(nn>i.on)N.push('จำนวนเส้นเพิ่ม: ตรวจช่องว่างให้หัวเครื่องจี้คอนกรีตลงได้');
+  const wO=i.on*W(i.od)*(i.L+lpO/100)*i.q,wN=nn*W(i.nd)*(i.L+lpN/100)*i.q;
+  return{kind:'คาน',id:i.id,label:`${i.on}-${bn(i.od)} (${i.og}) → ${nn}-${bn(i.nd)} (${i.ng})`,
+    rows:[['หน้าตัด',`${i.b}×${i.h} ซม.`,'เหมือนเดิม'],['เหล็กหลัก',`${i.on}-${bn(i.od)}`,`${nn}-${bn(i.nd)}`],['ชั้นคุณภาพ / fy',`${i.og} / ${fyO}`,`${i.ng} / ${fyN}`],['As (ซม.²)',f(AsO),f(AsN)],['จำนวนชั้น',LO.cnt.join('+'),LN.cnt.join('+')],['d (ซม.)',f(LO.d,1),f(LN.d,1)],['φMn (ตัน·ม.)',f(FO.pMn,2),f(FN.pMn,2)],['ระยะต่อทาบ (ซม.)',f(lpO,0),f(lpN,0)],[`น้ำหนักเหล็ก ${i.q} ช่วง (กก.)`,f(wO,0),f(wN,0)]],
+    checks:C,notes:N,wO,wN,nn,draw:{t:'b',b:i.b,h:i.h,cv:i.cv,st:i.st,top,o:{d:i.od,L:LO},n:{d:i.nd,L:LN}}};
+}
+
+function parsePoly(t){
+  return String(t).trim().split(/\n\s*\n/).map(g=>g.split('\n').map(l=>l.trim().split(/[\s,;]+/).map(Number)).filter(p=>p.length>=2&&p.every(Number.isFinite)).map(p=>[p[0],p[1]])).filter(r=>r.length>=3);
+}
+const ringArea=r=>Math.abs(r.reduce((s,[x,y],k)=>{const [x2,y2]=r[(k+1)%r.length];return s+x*y2-x2*y},0))/2;
+function layBars(rings,ang,s,edge,lap,stock){
+  const t=-ang*Math.PI/180,co=Math.cos(t),si=Math.sin(t);
+  const R=rings.map(r=>r.map(([x,y])=>[x*co-y*si,x*si+y*co]));
+  let y1=Infinity,y2=-Infinity;R.flat().forEach(p=>{y1=Math.min(y1,p[1]);y2=Math.max(y2,p[1])});
+  const segs=[];if(!(s>0)||(y2-y1)/s>4000)return{segs,L:0,laps:0,Lt:0};
+  for(let y=y1+edge;y<=y2-edge+1e-9;y+=s){
+    const xs=[];
+    R.forEach(r=>{for(let k=0;k<r.length;k++){const [ax,ay]=r[k],[bx,by]=r[(k+1)%r.length];if((ay<=y&&by>y)||(by<=y&&ay>y))xs.push(ax+(y-ay)*(bx-ax)/(by-ay))}});
+    xs.sort((a,b)=>a-b);
+    for(let k=0;k+1<xs.length;k+=2){const a=xs[k]+edge,b=xs[k+1]-edge;if(b>a)segs.push([a,b,y])}
+  }
+  let L=0,laps=0;segs.forEach(([a,b])=>{const l=b-a;L+=l;if(l>stock)laps+=Math.ceil((l-stock)/(stock-lap))});
+  return{segs,L,laps,Lt:L+laps*lap};
+}
+function slabLayers(i,lay,db,s){
+  const L=[],h=i.h,cv=i.cv;
+  const mat=(m,out,inn)=>{const yo=m==='bot'?h-cv-out.db/20:cv+out.db/20,yi=m==='bot'?h-cv-out.db/10-inn.db/20:cv+out.db/10+inn.db/20;L.push({...out,y:yo,mat:m},{...inn,y:yi,mat:m})};
+  const ch={db,s,dir:i.dir,changed:true},ot={db:i.odb,s:i.ods,dir:i.dir==='short'?'long':'short',changed:false};
+  mat(lay,i.pos==='out'?ch:ot,i.pos==='out'?ot:ch);
+  if(+i.mesh===2)mat(lay==='bot'?'top':'bot',{db:i.tdb,s:i.tds,dir:'short',changed:false},{db:i.tdb,s:i.tds,dir:'long',changed:false});
+  return L;
+}
+function calcSlab(i){
+  const lay=+i.mesh===1?'bot':i.lay;
+  const fyO=GR[i.og],fyN=GR[i.ng],top=lay==='top';
+  const sMaxSys=i.sys==='one'?Math.min(3*i.h,45):(i.sys==='pt'&&i.ptz==='col')?Math.min(30,2*i.h):Math.min(2*i.h,45);
+  const AsO=A(i.od)*100/i.os,TO=AsO*fyO;
+  const sCalc=Math.floor(A(i.nd)*fyN*100/TO+1e-9);
+  const sAuto=Math.min(sCalc,Math.floor(sMaxSys));
+  const ns=i.ns>0?i.ns:sAuto,AsN=A(i.nd)*100/ns,TN=AsN*fyN,r=TN/TO;
+  const dOf=db=>i.h-i.cv-(i.pos==='in'?i.odb/10:0)-db/20;
+  const dO=dOf(i.od),dN=dOf(i.nd);
+  const FO=flex(AsO,fyO,i.fc,100,dO,dO),FN=flex(AsN,fyN,i.fc,100,dN,dN);
+  const asT=TEMP[i.ng]*100*i.h;
+  const clMin=Math.max(i.nd/10,2.5),cl=ns-i.nd/10;
+  const lpO=lapT(i.od,fyO,i.fc,top),lpN=lapT(i.nd,fyN,i.fc,top);
+  const rings=parsePoly(i.poly);
+  const area=rings.length?ringArea(rings[0])-rings.slice(1).reduce((s,r)=>s+ringArea(r),0):0;
+  const GO=layBars(rings,i.ang,i.os/100,i.cv/100,lpO/100,i.stk),GN=layBars(rings,i.ang,ns/100,i.cv/100,lpN/100,i.stk);
+  const wO=GO.Lt*W(i.od),wN=GN.Lt*W(i.nd);
+  const sysName={one:'พื้นทางเดียว',two:'พื้นสองทาง',flat:'Flat slab',pt:'Post-tension'}[i.sys];
+  const C=[
+    chk('กำลังรับแรงดึงเหล็กต่อเมตร As·fy',`${bn(i.nd)}@${ns}: ${f(AsN)} ซม.²/ม. × ${fyN}  เทียบ  ${bn(i.od)}@${i.os}: ${f(AsO)} × ${fyO}`,`อัตราส่วน ${f(r,3)}`,r>=0.999),
+    chk('กำลังรับโมเมนต์ φMn ต่อเมตร ≥ ตามแบบ',`d = ${i.h}−${i.cv}${i.pos==='in'?`−${f(i.odb/10,1)}`:''}−${f(i.nd/20,2)} = ${f(dN,2)} ซม. (เดิม ${f(dO,2)}) · เทียบ ${f(FO.pMn,2)} t·m/m`,`${f(FN.pMn,2)} t·m/m`,FN.pMn>=FO.pMn*0.999),
+    chk('ระยะเรียงสูงสุด',sysName+(i.sys==='one'?': min(3h, 45)':(i.sys==='pt'&&i.ptz==='col')?': เหนือหัวเสา ≤ 30 ซม.':': min(2h, 45)')+` = ${f(sMaxSys,1)} ซม.`,`@${ns} ซม.`,ns<=sMaxSys+1e-6),
+    chk('ช่องว่างระหว่างเหล็ก',`≥ max(db, 2.5 ซม.) = ${f(clMin,1)} ซม.`,`${f(cl,1)} ซม.`,cl>=clMin-1e-6),
+    chk('เหล็กกันร้าว (Temperature) As,min',`${TEMP[i.ng]}×100×${i.h} = ${f(asT)} ซม.²/ม. (${i.ng})`,`${f(AsN)} ซม.²/ม.`,AsN>=asT-1e-6),
+  ];
+  const N=[];
+  if(i.sys==='pt'){
+    if(i.ptz==='col'){
+      const lmax=Math.max(i.l1,i.l2)*100,need=0.00075*i.h*lmax,band=i.cw+3*i.h,nb=Math.floor(band/ns)+1,have=nb*A(i.nd);
+      C.push(chk('PT: As เหนือหัวเสา ≥ 0.00075·Acf',`0.00075×${i.h}×${f(lmax,0)} = ${f(need)} ซม.² · แถบกว้าง c+3h = ${f(band,0)} ซม. ได้ ${nb}-${bn(i.nd)}`,`${f(have)} ซม.²`,have>=need-1e-6));
+      C.push(chk('PT: จำนวนเหล็กบนในแถบหัวเสา ≥ 4 เส้นต่อทิศ','ACI 318 §8.6.2.3',`${nb} เส้น`,nb>=4));
+      N.push('เหล็กบนเหนือหัวเสา PT ต้องอยู่ในระยะ 1.5h จากหน้าเสาแต่ละด้าน และยาวพ้นหน้าเสาอย่างน้อย l/6');
+    } else N.push('PT เหล็กล่างบริเวณโมเมนต์บวก: ถ้าหน่วยแรงดึงคอนกรีตเกิน 0.17√fc′ (MPa) ต้องมี As ≥ Nc/(0.5fy) ตามรายการคำนวณผู้ออกแบบ — ค่า As ใหม่ยังคงไม่น้อยกว่าเดิม');
+    N.push('การแปลงนี้ครอบคลุมเหล็กเสริมธรรมดาเท่านั้น ไม่เปลี่ยนจำนวน/แนว/profile ของลวดอัดแรง — คงความสูงเก้าอี้ tendon ตามแบบ และตรวจไม่ให้เหล็กใหม่ชนท่อ duct/anchorage');
+  }
+  if(i.sys==='flat')N.push('Flat slab: ต้องมีเหล็กล่างแถบเสาผ่านแกนเสาอย่างน้อย 2 เส้นต่อทิศ (structural integrity, ACI 318 §8.7.4.2) ให้ตรวจตำแหน่งหลังเปลี่ยนระยะ');
+  if(i.pos==='in')N.push('เหล็กชั้นใน: ความลึก d หักขนาดเหล็กชั้นนอกแล้ว');
+  const LO=slabLayers(i,lay,i.od,i.os),LN=slabLayers(i,lay,i.nd,ns);
+  if(+i.mesh===2){
+    const gap=L=>{const b=L.filter(x=>x.mat==='bot'),t=L.filter(x=>x.mat==='top');return Math.min(...b.map(x=>x.y-x.db/20))-Math.max(...t.map(x=>x.y+x.db/20))};
+    const gO=gap(LO),gN=gap(LN);
+    C.push(chk('ช่องว่างระหว่างตะแกรงบน–ล่าง',`h − 2·covering − ขนาดเหล็กทุกชั้น (เดิม ${f(gO,1)} ซม.)${i.sys==='pt'?' · ต้องพอให้ท่อ PT ลอดตาม profile':''} · ใช้กำหนดความสูงเหล็กรองตะแกรง (chair)`,`${f(gN,1)} ซม.`,gN>0));
+  }
+  if(i.ns>0&&sCalc<i.ns)N.push(`ระยะที่ต้องการตามกำลังคือ @${sCalc} ซม. หรือน้อยกว่า`);
+  N.push(`น้ำหนักคิดจากรูปร่างพื้นจริง หักระยะหุ้มขอบ ${i.cv} ซม. รวมต่อทาบเมื่อยาวเกิน ${i.stk} ม. ไม่รวมงอปลาย/ตะขอ`);
+  return{kind:'พื้น',id:i.id,label:`${bn(i.od)}@${i.os} (${i.og}) → ${bn(i.nd)}@${ns} (${i.ng})`,
+    rows:[['ระบบ / ความหนา',`${sysName} ${i.h} ซม.`,'เหมือนเดิม'],['ตะแกรง / ตำแหน่งที่เปลี่ยน',`${+i.mesh===2?'สองชั้น':'ชั้นเดียว'} · ${top?'บน':'ล่าง'} · ${i.dir==='short'?'ทางสั้น':'ทางยาว'} · ${i.pos==='out'?'ชั้นนอก':'ชั้นใน'}`,'เหมือนเดิม'],['เหล็กเสริม',`${bn(i.od)}@${i.os} ซม.`,`${bn(i.nd)}@${ns} ซม.`],['ชั้นคุณภาพ / fy',`${i.og} / ${fyO}`,`${i.ng} / ${fyN}`],['As (ซม.²/ม.)',f(AsO),f(AsN)],['d (ซม.)',f(dO,2),f(dN,2)],['φMn (ตัน·ม./ม.)',f(FO.pMn,2),f(FN.pMn,2)],['พื้นที่โซน (ม.²)',f(area,2),'เหมือนเดิม'],['จำนวนเส้น (ช่วงตัด)',String(GO.segs.length),String(GN.segs.length)],['ความยาวรวม (ม.)',f(GO.Lt,1),f(GN.Lt,1)],['ระยะต่อทาบ (ซม.)',f(lpO,0),f(lpN,0)],['น้ำหนักเหล็ก (กก.)',f(wO,0),f(wN,0)]],
+    checks:C,notes:N,wO,wN,ns,draw:{t:'s',rings,ang:i.ang,GO,GN,sec:{h:i.h,cv:i.cv,lay,dO,dN,o:LO,n:LN}}};
+}
+/*END*/
+
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem('rsub_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('rsub_'+k,JSON.stringify(v))}catch(e){}}};
+
+const PRE={rect:'0,0\n8,0\n8,6\n0,6',L:'0,0\n12,0\n12,5\n6,5\n6,9\n0,9',pt:'0,0\n18,0\n21,6\n19,14\n6,15\n0,10\n\n8,5\n11,5\n11,8\n8,8'};
+const DEF={c_tie:9,c_od:20,c_og:'SD40',c_nd:16,c_ng:'SD40',b_st:9,b_od:20,b_og:'SD40',b_nd:16,b_ng:'SD40',s_odb:12,s_tdb:12,s_od:12,s_og:'SD40',s_nd:16,s_ng:'SD40'};
+$$('select.bar').forEach(s=>s.innerHTML=BARS.map(d=>`<option value="${d}">${bn(d)}</option>`).join(''));
+$$('select.gr').forEach(s=>s.innerHTML=Object.keys(GR).map(g=>`<option>${g}</option>`).join(''));
+Object.entries(DEF).forEach(([k,v])=>{$('#'+k).value=String(v)});
+$('#s_poly').value=PRE.pt;
+const d0=new Date();$('#p_date').value=`${d0.getFullYear()}-${String(d0.getMonth()+1).padStart(2,'0')}-${String(d0.getDate()).padStart(2,'0')}`;
+const fields=$$('input[id],select[id],textarea[id]');
+const saved=store.get('form',{});fields.forEach(el=>{if(saved[el.id]!==undefined&&el.id!=='p_date')el.value=saved[el.id]});
+
+let tab=store.get('tab','c');
+const numIds=/^(c_(b|h|D|cv|fc|tie|ts|L|q|on|od|nn|nd)|b_(b|h|cv|fc|st|ag|L|q|on|od|nn|nd)|s_(h|cv|fc|odb|ods|tdb|tds|mesh|od|os|nd|ns|cw|l1|l2|ang|stk))$/;
+function read(p){const o={};fields.filter(e=>e.id.startsWith(p+'_')).forEach(e=>{const k=e.id.slice(2);o[k]=numIds.test(e.id)?(e.value===''?0:+e.value):e.value});return o}
+const CALC={c:calcCol,b:calcBeam,s:calcSlab};
+
+function tableCmp(r){return `<thead><tr><th>รายการ</th><th>ตามแบบ</th><th>เสนอเปลี่ยน</th></tr></thead><tbody>${r.rows.map(x=>`<tr><td>${esc(x[0])}</td><td class="num">${esc(x[1])}</td><td class="num">${esc(x[2])}</td></tr>`).join('')}</tbody>`}
+const stTxt=ok=>ok===true?['y','ผ่าน']:ok===false?['n','ไม่ผ่าน']:['i','ข้อมูล'];
+function tableChk(r){return `<thead><tr><th>#</th><th>รายการตรวจสอบ</th><th>ผล</th><th>สถานะ</th></tr></thead><tbody>${r.checks.map((c,k)=>{const [cl,t]=stTxt(c.ok);return `<tr><td>${k+1}</td><td>${esc(c.t)}<span class="fx">${esc(c.fx)}</span></td><td class="num">${esc(c.v)}</td><td class="st ${cl}">${t}</td></tr>`}).join('')}</tbody>`}
+const passed=r=>r.checks.every(c=>c.ok!==false);
+
+/* ---------- drawing ---------- */
+const svg=$('#svg'),svg2=$('#svg2');let cur=null;
+const PC={conc:'#dedcd6',ink:'#111',o:'#1f4e79',n:'#d9530b',m:'#666',pane:'#fff'};
+function pal(){const cs=getComputedStyle(document.documentElement),g=v=>cs.getPropertyValue(v).trim();return{conc:g('--conc'),ink:g('--ink'),o:g('--steel'),n:g('--acc'),m:g('--mute'),pane:g('--pane')}}
+function circ(x,y,r,c){return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${Math.max(r,2).toFixed(1)}" fill="${c}"/>`}
+function drawSection(dr,W,H,C){
+  const panels=W<520?[[0,0,W,H/2],[0,H/2,W,H/2]]:[[0,0,W/2,H],[W/2,0,W/2,H]];
+  let out='';
+  ['o','n'].forEach((k,pi)=>{
+    const [px,py,pw,ph]=panels[pi],bw=dr.t==='c'&&dr.circ?dr.D:dr.b,bh=dr.t==='c'&&dr.circ?dr.D:dr.h;
+    const sc=Math.min((pw-40)/bw,(ph-56)/bh),ox=px+(pw-bw*sc)/2,oy=py+32+(ph-48-bh*sc)/2,X=x=>ox+x*sc,Y=y=>oy+y*sc;
+    out+=`<text x="${px+pw/2}" y="${py+22}" text-anchor="middle" font-size="14" font-weight="700" fill="${k==='o'?C.o:C.n}">${k==='o'?'ก่อนเปลี่ยน (ตามแบบ)':'หลังเปลี่ยน (เสนอ)'}</text>`;
+    const s=dr[k],col=k==='o'?C.o:C.n;
+    if(dr.t==='c'){
+      const core=dr.core,rr=s.d/20*sc;
+      if(dr.circ){const R=dr.D/2;out+=`<circle cx="${X(R)}" cy="${Y(R)}" r="${R*sc}" fill="${C.conc}" stroke="${C.ink}" stroke-width="1"/><circle cx="${X(R)}" cy="${Y(R)}" r="${(R-core+0.3)*sc}" fill="none" stroke="${C.m}" stroke-width="1.5"/>`;
+        const rc=R-core-s.d/20;for(let j=0;j<s.n;j++){const a=j/s.n*2*Math.PI-Math.PI/2;out+=circ(X(R+rc*Math.cos(a)),Y(R+rc*Math.sin(a)),rr,col)}}
+      else{out+=`<rect x="${X(0)}" y="${Y(0)}" width="${dr.b*sc}" height="${dr.h*sc}" fill="${C.conc}" stroke="${C.ink}" stroke-width="1"/><rect x="${X(core-0.3)}" y="${Y(core-0.3)}" width="${(dr.b-2*core+0.6)*sc}" height="${(dr.h-2*core+0.6)*sc}" rx="${3*sc}" fill="none" stroke="${C.m}" stroke-width="1.5"/>`;
+        const e=core+s.d/20,xs=n=>Array.from({length:n},(_,j)=>e+j*(dr.b-2*e)/(n-1)),ys=n=>Array.from({length:n},(_,j)=>e+j*(dr.h-2*e)/(n-1));
+        const pts=new Set();xs(s.l.nb).forEach(x=>{pts.add(x.toFixed(2)+','+e.toFixed(2));pts.add(x.toFixed(2)+','+(dr.h-e).toFixed(2))});ys(s.l.nh).forEach(y=>{pts.add(e.toFixed(2)+','+y.toFixed(2));pts.add((dr.b-e).toFixed(2)+','+y.toFixed(2))});
+        pts.forEach(p=>{const [x,y]=p.split(',').map(Number);out+=circ(X(x),Y(y),rr,col)})}
+      out+=`<text x="${px+pw/2}" y="${py+ph-8}" text-anchor="middle" font-size="13" fill="${C.ink}">${s.n}-${bn(s.d)}  ·  ${dr.circ?'Ø'+dr.D:dr.b+'×'+dr.h} ซม.</text>`;
+    } else {
+      out+=`<rect x="${X(0)}" y="${Y(0)}" width="${dr.b*sc}" height="${dr.h*sc}" fill="${C.conc}" stroke="${C.ink}" stroke-width="1"/><rect x="${X(dr.cv)}" y="${Y(dr.cv)}" width="${(dr.b-2*dr.cv)*sc}" height="${(dr.h-2*dr.cv)*sc}" rx="${3*sc}" fill="none" stroke="${C.m}" stroke-width="1.5"/>`;
+      const L=s.L,e=dr.cv+dr.st/10+s.d/20;
+      L.cnt.forEach((c,li)=>{const y=dr.top?L.ys[li]:dr.h-L.ys[li];for(let j=0;j<c;j++){const x=c===1?dr.b/2:e+j*(dr.b-2*e)/(c-1);out+=circ(X(x),Y(y),s.d/20*sc,col)}});
+      out+=`<text x="${px+pw/2}" y="${py+ph-8}" text-anchor="middle" font-size="13" fill="${C.ink}">${L.cnt.reduce((a,b)=>a+b,0)}-${bn(s.d)} (${L.cnt.join('+')})  ·  d = ${f(L.d,1)} ซม.</text>`;
+    }
+  });
+  return out;
+}
+function drawSlab(dr,W,H,C){
+  if(!dr.rings.length)return `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="${C.ink}">ใส่พิกัดมุมพื้นอย่างน้อย 3 จุด</text>`;
+  const P=dr.rings.flat(),x1=Math.min(...P.map(p=>p[0])),x2=Math.max(...P.map(p=>p[0])),y1=Math.min(...P.map(p=>p[1])),y2=Math.max(...P.map(p=>p[1]));
+  const sc=Math.min((W-48)/(x2-x1||1),(H-56)/(y2-y1||1)),ox=(W-(x2-x1)*sc)/2,oy=(H+16+(y2-y1)*sc)/2;
+  const X=x=>ox+(x-x1)*sc,Y=y=>oy-(y-y1)*sc;
+  const path=dr.rings.map(r=>'M'+r.map(([x,y])=>X(x).toFixed(1)+' '+Y(y).toFixed(1)).join('L')+'Z').join('');
+  const a=dr.ang*Math.PI/180,co=Math.cos(a),si=Math.sin(a),back=(u,v)=>[u*co-v*si,u*si+v*co];
+  const lines=(G,c,wd,op)=>{const step=Math.max(1,Math.ceil(G.segs.length/260));return G.segs.filter((_,k)=>k%step===0).map(([u1,u2,v])=>{const [ax,ay]=back(u1,v),[bx,by]=back(u2,v);return `<line x1="${X(ax).toFixed(1)}" y1="${Y(ay).toFixed(1)}" x2="${X(bx).toFixed(1)}" y2="${Y(by).toFixed(1)}" stroke="${c}" stroke-width="${wd}" opacity="${op}"/>`}).join('')};
+  let dims='';const r0=dr.rings[0];r0.forEach(([x,y],k)=>{const [nx,ny]=r0[(k+1)%r0.length],L=Math.hypot(nx-x,ny-y);if(L*sc>46)dims+=`<text x="${((X(x)+X(nx))/2).toFixed(1)}" y="${((Y(y)+Y(ny))/2-6).toFixed(1)}" text-anchor="middle" font-size="12" fill="${C.ink}" paint-order="stroke" stroke="${C.pane}" stroke-width="4">${f(L,2)} ม.</text>`});
+  return `<text x="12" y="20" font-size="14" font-weight="700" fill="${C.ink}">ผังพื้น — <tspan fill="${C.o}">ตามแบบ</tspan> / <tspan fill="${C.n}">เสนอเปลี่ยน</tspan></text><path d="${path}" fill="${C.conc}" fill-rule="evenodd" stroke="${C.ink}" stroke-width="1.5"/>${lines(dr.GO,C.o,1,.4)}${lines(dr.GN,C.n,1.6,.95)}${dims}`;
+}
+function drawSlabSec(sec,W,H,C){
+  const Ls=100,narrow=W<460,RM=narrow?140:180,LM=56,fs=narrow?11:12;
+  let out='';
+  ['o','n'].forEach((k,pi)=>{
+    const ph=H/2,py=pi*ph,col=k==='o'?C.o:C.n,Ls_=Ls;
+    const sc=Math.min((W-LM-RM)/Ls_,(ph-58)/sec.h),x0=LM,x1=LM+Ls_*sc,y0=py+34+((ph-50)-sec.h*sc)/2,y1=y0+sec.h*sc,ym=(y0+y1)/2;
+    out+=`<text x="12" y="${py+20}" font-size="14" font-weight="700" fill="${col}">${k==='o'?'ก่อนเปลี่ยน (ตามแบบ)':'หลังเปลี่ยน (เสนอ)'}<tspan fill="${C.m}" font-weight="400" font-size="12"> — รูปตัดขวางพื้นทางสั้น ยาว 1.00 ม.</tspan></text>`;
+    out+=`<rect x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" fill="${C.conc}"/><path d="M${x0} ${y0}H${x1}M${x0} ${y1}H${x1}" stroke="${C.ink}" stroke-width="1.5"/>`;
+    const brk=x=>`<path d="M${x} ${y0-6}V${ym-6}L${x-6} ${ym-2}L${x+6} ${ym+2}L${x} ${ym+6}V${y1+6}" fill="none" stroke="${C.ink}" stroke-width="1"/>`;
+    out+=brk(x0)+brk(x1);
+    const Y=y=>y0+y*sc,lab=[];
+    sec[k].forEach(L=>{
+      const c=L.changed?col:C.ink,op=L.changed?1:.7,yy=Y(L.y);
+      if(L.dir==='short'){const t=Math.max(L.db/10*sc,2);out+=`<rect x="${x0+3}" y="${(yy-t/2).toFixed(1)}" width="${x1-x0-6}" height="${t.toFixed(1)}" fill="${c}" opacity="${op}"/>`}
+      else for(let x=L.s/2;x<Ls_;x+=L.s)out+=`<circle cx="${(x0+x*sc).toFixed(1)}" cy="${yy.toFixed(1)}" r="${Math.max(L.db/20*sc,2.2).toFixed(1)}" fill="${c}" opacity="${op}"/>`;
+      lab.push({yy,t:`${bn(L.db)}@${L.s} ${L.dir==='short'?'ทางสั้น':'ทางยาว'}${L.changed?(narrow?' ◀':(k==='n'?' ◀ ใหม่':' ◀ เดิม')):''}`,c,b:L.changed});
+    });
+    lab.sort((a,b)=>a.yy-b.yy);
+    const gap=fs+3;let pos=lab.map(l=>l.yy);for(let j=1;j<pos.length;j++)pos[j]=Math.max(pos[j],pos[j-1]+gap);
+    const over=pos.length?pos.at(-1)-(py+ph-8):0;if(over>0)pos=pos.map(p=>p-over);
+    lab.forEach((l,j)=>{out+=`<path d="M${x1+2} ${l.yy.toFixed(1)}L${x1+12} ${pos[j].toFixed(1)}H${x1+16}" fill="none" stroke="${C.m}" stroke-width="1"/><text x="${x1+19}" y="${(pos[j]+4).toFixed(1)}" font-size="${fs}" fill="${l.c}" ${l.b?'font-weight="700"':''}>${l.t}</text>`});
+    const dv=k==='o'?sec.dO:sec.dN,fromTop=sec.lay==='bot',dy0=fromTop?y0:y1,dy1=fromTop?y0+dv*sc:y1-dv*sc;
+    const dim=(x,a,b,t)=>`<path d="M${x} ${a}V${b}M${x-4} ${a}H${x+4}M${x-4} ${b}H${x+4}" stroke="${C.m}" stroke-width="1"/><text x="${x-6}" y="${((a+b)/2).toFixed(1)}" font-size="${fs}" fill="${C.ink}" text-anchor="middle" transform="rotate(-90 ${x-6} ${((a+b)/2).toFixed(1)})">${t}</text>`;
+    out+=dim(LM-34,y0,y1,`h=${sec.h}`)+dim(LM-14,dy0,dy1,`d=${f(dv,1)}`);
+    out+=`<text x="${x0}" y="${(y1+16).toFixed(1)}" font-size="${fs}" fill="${C.m}">covering ${sec.cv} ซม.${narrow?'':' · '+(sec[k].some(l=>l.mat==='top')&&sec[k].some(l=>l.mat==='bot')?'ตะแกรงสองชั้น':'ตะแกรงชั้นเดียว')}</text>`;
+  });
+  return out;
+}
+const svgWrap=(inner,W,H)=>`<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;font-family:inherit" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
+function draw(){if(!cur)return;const C=pal(),W=svg.clientWidth,H=svg.clientHeight;
+  if(W&&H){svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=cur.draw.t==='s'?drawSlab(cur.draw,W,H,C):drawSection(cur.draw,W,H,C)}
+  const sl=cur.draw.t==='s';$('#fig2').hidden=!sl;
+  if(sl){const w2=svg2.clientWidth,h2=svg2.clientHeight;if(w2&&h2){svg2.setAttribute('viewBox',`0 0 ${w2} ${h2}`);svg2.innerHTML=drawSlabSec(cur.draw.sec,w2,h2,C)}}
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);ro.observe(svg2);
+
+/* ---------- main update ---------- */
+function update(){
+  $$('.rect').forEach(e=>e.hidden=$('#c_shape').value==='circ');$$('.circ').forEach(e=>e.hidden=$('#c_shape').value!=='circ');
+  $('.pt').hidden=$('#s_sys').value!=='pt';
+  const m1=$('#s_mesh').value==='1';$$('.m2').forEach(e=>e.hidden=m1);$('#s_lay option[value=top]').disabled=m1;if(m1)$('#s_lay').value='bot';
+  const r=CALC[tab](read(tab));cur=r;
+  const ok=passed(r),v=$('#verdict');v.classList.toggle('no',!ok);
+  v.innerHTML=`<b>${ok?'ใช้แทนได้':'ไม่ผ่าน'}</b><span>${esc(r.label)}</span>`;
+  $('#cmp').innerHTML=tableCmp(r);$('#chk').innerHTML=tableChk(r);
+  $('#notes').innerHTML=r.notes.map(n=>`<li>${esc(n)}</li>`).join('');
+  $('#legend').innerHTML=r.draw.t==='s'?`<span><i style="background:var(--steel);opacity:.5"></i>ตามแบบ ${esc(r.rows[2][1])}</span><span><i style="background:var(--acc)"></i>เสนอเปลี่ยน ${esc(r.rows[2][2])}</span><span>น้ำหนัก ${esc(r.rows.at(-1)[1])} → ${esc(r.rows.at(-1)[2])} กก.</span>`:`<span><i style="background:var(--steel)"></i>ตามแบบ</span><span><i style="background:var(--acc)"></i>เสนอเปลี่ยน</span>`;
+  draw();
+  const o={};fields.forEach(e=>o[e.id]=e.value);store.set('form',o);
+  renderSheet();
+}
+function setTab(t){tab=t;store.set('tab',t);$$('.tab').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===t)));['c','b','s'].forEach(k=>$('#f_'+k).hidden=k!==t);$('#addmsg').textContent='';update()}
+$$('.tab').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
+$$('[data-pre]').forEach(b=>b.addEventListener('click',()=>{$('#s_poly').value=PRE[b.dataset.pre];update()}));
+fields.forEach(e=>e.addEventListener('input',()=>{if(e.id.startsWith('p_'))renderSheet();else update()}));
+fields.forEach(e=>{if(e.id.startsWith('p_'))e.addEventListener('input',()=>{const o={};fields.forEach(x=>o[x.id]=x.value);store.set('form',o)})});
+
+/* ---------- approval list ---------- */
+let items=store.get('items',[]);
+function results(){return items.map(it=>({it,r:CALC[it.k](it.i)}))}
+function renderItems(){
+  const R=results();
+  if(!R.length){$('#items').innerHTML='<div class="empty">ยังไม่มีรายการ — คำนวณด้านบนแล้วกด “เพิ่มเข้ารายการขออนุมัติ”</div>';return}
+  const tO=R.reduce((s,x)=>s+x.r.wO,0),tN=R.reduce((s,x)=>s+x.r.wN,0);
+  $('#items').innerHTML=`<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>ประเภท</th><th>ตำแหน่ง</th><th>การเปลี่ยน</th><th>น้ำหนักเดิม (กก.)</th><th>น้ำหนักใหม่ (กก.)</th><th>สถานะ</th><th></th></tr></thead><tbody>${R.map(({r},k)=>{const [c,t]=stTxt(passed(r));return `<tr><td>${k+1}</td><td>${r.kind}</td><td>${esc(r.id)}</td><td>${esc(r.label)}</td><td class="num">${f(r.wO,0)}</td><td class="num">${f(r.wN,0)}</td><td class="st ${c}">${t}</td><td><button class="x" data-del="${k}" aria-label="ลบรายการ ${k+1}">ลบ</button></td></tr>`}).join('')}<tr><td></td><td></td><td><b>รวม</b></td><td></td><td class="num"><b>${f(tO,0)}</b></td><td class="num"><b>${f(tN,0)}</b></td><td class="num">${tN>=tO?'+':''}${f(tN-tO,0)}</td><td></td></tr></tbody></table></div>`;
+  $$('[data-del]').forEach(b=>b.addEventListener('click',()=>{items.splice(+b.dataset.del,1);store.set('items',items);renderItems();renderSheet()}));
+}
+$('#add').addEventListener('click',()=>{items.push({k:tab,i:read(tab)});store.set('items',items);renderItems();renderSheet();$('#addmsg').textContent=`เพิ่มแล้ว (${items.length} รายการ)`});
+$('#clr').addEventListener('click',()=>{if(!items.length)return;const b=$('#clr');if(b.dataset.arm){items=[];store.set('items',items);renderItems();renderSheet();b.textContent='ล้างรายการ';delete b.dataset.arm}else{b.dataset.arm=1;b.textContent='กดอีกครั้งเพื่อยืนยัน';setTimeout(()=>{b.textContent='ล้างรายการ';delete b.dataset.arm},3000)}});
+
+/* ---------- report ---------- */
+function thDate(s){if(!s)return '';const [y,m,d]=s.split('-').map(Number);const M=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];return `${d} ${M[m-1]} ${y+543}`}
+function sheetHTML(){
+  const p=read('p'),R=results().length?results():[{it:{k:tab},r:cur}];
+  const sample=!items.length;
+  const tO=R.reduce((s,x)=>s+x.r.wO,0),tN=R.reduce((s,x)=>s+x.r.wN,0),allOk=R.every(x=>passed(x.r));
+  const figs=r=>r.draw.t==='s'?`<div class="figs">${svgWrap(drawSlab(r.draw,640,330,PC),640,330)}${svgWrap(drawSlabSec(r.draw.sec,640,380,PC),640,380)}</div>`:`<div class="figs">${svgWrap(drawSection(r.draw,640,300,PC),640,300)}</div>`;
+  const blk=R.map(({r},k)=>`<h2>รายการที่ ${k+1} — ${r.kind}: ${esc(r.id)}</h2>
+<p class="cap">รูปหน้าตัด${r.draw.t==='s'?'/ผังพื้นและรูปตัดขวางทางสั้น':''} ก่อนเปลี่ยน (สีน้ำเงิน) และหลังเปลี่ยน (สีส้ม)</p>${figs(r)}
+<table><tr><th style="width:38%">รายการ</th><th>ตามแบบ</th><th>เสนอเปลี่ยน</th></tr>${r.rows.map(x=>`<tr><td>${esc(x[0])}</td><td class="num">${esc(x[1])}</td><td class="num">${esc(x[2])}</td></tr>`).join('')}</table>
+<table><tr><th style="width:5%">#</th><th>รายการตรวจสอบ / การคำนวณ</th><th style="width:17%">ผล</th><th style="width:10%">สถานะ</th></tr>${r.checks.map((c,j)=>{const [cl,t]=stTxt(c.ok);return `<tr><td>${j+1}</td><td>${esc(c.t)}<span class="fx">${esc(c.fx)}</span></td><td class="num">${esc(c.v)}</td><td class="${cl}">${t}</td></tr>`}).join('')}</table>
+<ul>${r.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>
+<p><b>สรุป:</b> <span class="${passed(r)?'y':'n'}">${passed(r)?'สามารถใช้เหล็กทดแทนได้':'ไม่สามารถใช้ทดแทนตามที่เสนอได้ — ต้องปรับจำนวน/ขนาด/ระยะ'}</span></p>`).join('');
+  return `${sample?'<p class="i" style="text-align:center;font-size:12px;margin:0 0 6px">ตัวอย่างจากรายการที่กำลังคำนวณ — เพิ่มเข้ารายการเพื่อออกเอกสารจริง</p>':''}
+<h1>ใบขออนุมัติเปลี่ยนแปลงเหล็กเสริม (Rebar Substitution Request)</h1>
+<p class="sub">เลขที่ ${esc(p.no)} · วันที่ ${esc(thDate(p.date))}</p>
+<table class="meta"><tr><td><b>โครงการ:</b> ${esc(p.name)}</td><td><b>สถานที่:</b> ${esc(p.loc)}</td></tr>
+<tr><td><b>เสนอ:</b> ${esc(p.pm)||'Project Manager'}</td><td><b>สำเนา:</b> ${esc(p.se)||'วิศวกรผู้ออกแบบโครงสร้าง'}</td></tr>
+<tr><td colspan="2"><b>เหตุผล:</b> ${esc(p.why)}</td></tr>
+<tr><td colspan="2"><b>หลักการ:</b> เหล็กที่เสนอต้องมีกำลังรับแรงดึง As·fy ไม่น้อยกว่าตามแบบ และผ่านข้อกำหนดระยะเรียง ปริมาณเหล็ก กำลังรับโมเมนต์/แรงอัด ตาม ACI 318 / มาตรฐาน วสท. หน่วย ksc, ซม.</td></tr></table>
+<h2>สรุปรายการ</h2>
+<table><tr><th>#</th><th>ประเภท</th><th>ตำแหน่ง</th><th>การเปลี่ยน</th><th>นน.เดิม (กก.)</th><th>นน.ใหม่ (กก.)</th><th>ผล</th></tr>
+${R.map(({r},k)=>`<tr><td>${k+1}</td><td>${r.kind}</td><td>${esc(r.id)}</td><td>${esc(r.label)}</td><td class="num">${f(r.wO,0)}</td><td class="num">${f(r.wN,0)}</td><td class="${passed(r)?'y':'n'}">${passed(r)?'ผ่าน':'ไม่ผ่าน'}</td></tr>`).join('')}
+<tr><td colspan="4" style="text-align:right"><b>รวม (ผลต่าง ${tN>=tO?'+':''}${f(tN-tO,0)} กก.)</b></td><td class="num"><b>${f(tO,0)}</b></td><td class="num"><b>${f(tN,0)}</b></td><td class="${allOk?'y':'n'}">${allOk?'ผ่านทั้งหมด':'มีรายการไม่ผ่าน'}</td></tr></table>
+${blk}
+<div class="sign">
+<div><b>ผู้จัดทำ</b>Site Engineer<div class="ln">(${esc(p.by)||'.................................'})<br>วันที่ ........./........./.........</div></div>
+<div><b>ผู้ตรวจสอบ</b>วิศวกรผู้ออกแบบ/ที่ปรึกษา<br><span class="box"></span>เห็นชอบ <span class="box"></span>มีเงื่อนไข<div class="ln">(${esc(p.se)||'.................................'})<br>วันที่ ........./........./.........</div></div>
+<div><b>ผู้อนุมัติ</b>Project Manager<br><span class="box"></span>อนุมัติ <span class="box"></span>ไม่อนุมัติ<div class="ln">(${esc(p.pm)||'.................................'})<br>วันที่ ........./........./.........</div></div>
+</div>`;
+}
+function renderSheet(){if(cur)$('#sheet').innerHTML=sheetHTML();renderItems()}
+
+let dl=null;
+$('#dl').addEventListener('click',async()=>{
+  const m=$('#dlmsg'),p=read('p');
+  const html=`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(p.no)} ใบขออนุมัติเปลี่ยนเหล็ก</title><link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet"><style>${SHEET_CSS}@page{size:A4;margin:14mm}body{margin:0;background:#fff}.wrapx{max-width:800px;margin:0 auto;padding:20px}.pb{position:sticky;top:0;text-align:right;padding:8px}.pb button{font:inherit;padding:10px 18px;font-weight:700;cursor:pointer}@media print{.pb{display:none}.wrapx{padding:0}}</style></head><body class="sheet"><div class="pb"><button onclick="print()">พิมพ์ / บันทึกเป็น PDF</button></div><div class="wrapx">${sheetHTML()}</div></body></html>`;
+  const name=`${(p.no||'RS').replace(/[^\w\-ก-๙ ]/g,'')} ใบขออนุมัติเปลี่ยนเหล็ก.html`;
+  try{const how=await saveFile(name,html);m.textContent=how==='shared'?'เลือกแอปปลายทาง (LINE, Drive, Chrome) — เปิดด้วย Chrome แล้วกด “พิมพ์ / บันทึกเป็น PDF”':'บันทึกแล้ว — เปิดไฟล์ในเบราว์เซอร์แล้วกด “พิมพ์ / บันทึกเป็น PDF”'}
+  catch(e){m.textContent=e&&e.code==='declined'?'ยกเลิกการบันทึก':'บันทึกไม่สำเร็จ: '+(e&&e.message||'ลองใหม่อีกครั้ง')}
+});
+const native=()=>{const C=window.Capacitor;return !!(C&&C.isNativePlatform&&C.isNativePlatform())};
+const plug=n=>{const C=window.Capacitor;return (C.Plugins&&C.Plugins[n])||(C.registerPlugin&&C.registerPlugin(n))};
+async function saveFile(name,html){
+  if(native()){const w=await plug('Filesystem').writeFile({path:name,data:html,directory:'CACHE',encoding:'utf8'});await plug('Share').share({title:name,url:w.uri,dialogTitle:'ส่ง/บันทึกใบขออนุมัติ'});return 'shared'}
+  if(dl){await dl.save({filename:name,data:html});return 'saved'}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download=name;document.body.appendChild(a);a.click();a.remove();return 'saved';
+}
+const SHEET_CSS=`.sheet{font-family:Sarabun,sans-serif;color:#111;font-size:14.5px;line-height:1.45}.sheet h1{font-size:22px;text-align:center;margin:0 0 2px}.sheet .sub{text-align:center;margin:0 0 14px;color:#444}.sheet table{border-collapse:collapse;width:100%;margin:6px 0 12px;page-break-inside:auto}.sheet tr{page-break-inside:avoid}.sheet th,.sheet td{border:1px solid #888;padding:4px 7px;font-size:13.5px;text-align:left;vertical-align:top}.sheet th{background:#eee}.sheet td.num{text-align:right;white-space:nowrap}.sheet .meta td{border:0;padding:2px 6px}.sheet h2{font-size:17px;margin:18px 0 4px;border-bottom:2px solid #111;padding-bottom:3px;page-break-after:avoid}.sheet .fx{color:#444;font-size:12.5px;display:block}.sheet .y{color:#0a6b3a;font-weight:700}.sheet .n{color:#b3160a;font-weight:700}.sheet .i{color:#555}.sheet .sign{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:22px;page-break-inside:avoid}.sheet .sign div{border:1px solid #888;padding:10px;min-height:150px;font-size:13.5px}.sheet .sign b{display:block;margin-bottom:6px}.sheet .ln{margin-top:44px;border-top:1px dotted #333;padding-top:4px;text-align:center}.sheet .box{display:inline-block;width:12px;height:12px;border:1px solid #333;margin-right:6px;vertical-align:-1px}.sheet ul{margin:4px 0 8px;padding-left:20px;font-size:13px}.sheet .figs{border:1px solid #888;padding:6px;margin:4px 0 10px;page-break-inside:avoid}.sheet .figs svg{display:block;margin:0 auto}.sheet .cap{margin:4px 0 2px;font-size:12.5px;color:#444}`;
+
+$('#cp').addEventListener('click',async()=>{
+  const p=read('p'),R=results().length?results():[{r:cur}];
+  const txt=[`ขออนุมัติเปลี่ยนเหล็กเสริม — ${p.name} (${p.no})`,`เหตุผล: ${p.why}`,'',...R.map(({r},k)=>`${k+1}. ${r.kind} ${r.id}\n   ${r.label}\n   ${r.checks.map(c=>`${c.ok===false?'✗':c.ok?'✓':'•'} ${c.t}: ${c.v}`).join('\n   ')}\n   สรุป: ${passed(r)?'ใช้แทนได้':'ไม่ผ่าน'} · น้ำหนัก ${f(r.wO,0)} → ${f(r.wN,0)} กก.`),'',`ผู้จัดทำ: ${p.by}`].join('\n');
+  let ok=false;try{await navigator.clipboard.writeText(txt);ok=true}catch(e){try{const t=document.createElement('textarea');t.value=txt;document.body.appendChild(t);t.select();ok=document.execCommand('copy');t.remove()}catch(e2){}}
+  if(!ok&&native()){try{await plug('Share').share({title:'ขออนุมัติเปลี่ยนเหล็ก',text:txt});ok=true}catch(e){}}
+  $('#dlmsg').textContent=ok?'คัดลอกแล้ว — วางใน LINE / อีเมลได้เลย':'คัดลอกไม่ได้ในมุมมองนี้'
+});
+
+setTab(['c','b','s'].includes(tab)?tab:'c');
+(async()=>{try{dl=window.claude&&await window.claude.use('downloads')}catch(e){dl=null}if(native())$('#dl').textContent='ส่ง/แชร์ใบขออนุมัติ (.html → PDF)'})();
+}
+</script>
+</body>
+</html>

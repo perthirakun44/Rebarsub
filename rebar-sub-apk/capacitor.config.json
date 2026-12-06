@@ -1,0 +1,8 @@
+{
+  "appId": "com.perthirakun.rebarsub",
+  "appName": "แปลงเหล็กทดแทน",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  }
+}
